@@ -25,7 +25,7 @@ $options += "/resource:$wv\runtimes\win-x64\native\WebView2Loader.dll,WebView2Lo
 foreach ($folder in 'assets','web','licenses') {
     foreach ($f in Get-ChildItem -File $folder) { $options += "/resource:$($f.FullName),$folder/$($f.Name)" }
 }
-$out = 'bin\Liquid Explorer.exe'
+$out = 'bin\Glass Explorer.exe'
 if ($Test) {
     $out = 'bin\Smoke.exe'
     $options += '/define:TEST','tests\Smoke.cs','/resource:tests\smoke.js,web/smoke.js'

@@ -6,14 +6,14 @@ using System.Security.Cryptography;
 using System.Runtime.CompilerServices;
 using Microsoft.Web.WebView2.Core;
 
-[assembly: AssemblyTitle("Liquid Explorer")]
+[assembly: AssemblyTitle("Glass Explorer")]
 [assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyProduct("Liquid Explorer")]
+[assembly: AssemblyProduct("Glass Explorer")]
 
-namespace Liquid {
+namespace Glass {
     static class Program {
         internal static readonly string Root = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LiquidExplorer"
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlassExplorer"
         );
         internal static byte[] Read(string name) {
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)) {
@@ -37,8 +37,8 @@ namespace Liquid {
 #if TEST
             Smoke.End(ex.ToString());
 #else
-            MessageBox.Show("Не удалось запустить Liquid Explorer. Проверьте установку Microsoft Edge WebView2 Runtime.\n\n" +
-                ex.GetBaseException().Message, "Liquid Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show("Не удалось запустить Glass Explorer. Проверьте установку Microsoft Edge WebView2 Runtime.\n\n" +
+                ex.GetBaseException().Message, "Glass Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
             if (Application.Current != null) Application.Current.Shutdown(1);
 #endif
         }
