@@ -101,3 +101,14 @@ dialog h2{word-break:break-word}
 }
 @media(max-height:620px){.liquid .rail{gap:1px}.liquid .rail hr{margin:3px auto}}
 
+body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.frame,#app,.tools,.search,.address,.headline{min-width:0}.address span{min-width:0}.liquid .tools .address{max-width:45%;overflow:hidden}
+
+.liquid .drive:only-child{grid-column:1/-1}
+.liquid .drive:only-child .hw{width:98px}
+.liquid .drive:only-child .stats{display:grid;grid-template-columns:1fr 1.65fr;align-items:center;gap:7px 25px}
+.liquid .drive:only-child .bar{grid-column:2;grid-row:1/3;height:9px}
+.liquid .drive:only-child small{grid-column:1}
+.liquid .tools .winbuttons{margin-left:auto}
+.liquid .tools:not(.hasPath) .winbuttons{margin-left:0}
+main[aria-busy=true]::before{content:'Загрузка…';position:absolute;z-index:3;top:76px;right:34px;background:#1a2539;color:white;font-size:13px;border-radius:20px;padding:8px 16px}
+@media(max-width:860px){.liquid .drive:only-child .stats{grid-template-columns:1fr 1fr}.liquid .drive:only-child .hw{width:72px}}

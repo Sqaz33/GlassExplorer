@@ -1,3 +1,5 @@
+'use strict';
+const $=s=>document.querySelector(s), app=$('#app'),body=document.body,glass=true,mac=false,liquid=true;
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
 const I=(k,w=18)=>`<svg class="icon" aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${icons[k]||icons.file}</svg>`
 const b=(act,ic,label,show=false,cl='',attrs='')=>`<button data-a="${act}" title="${esc(label)}" aria-label="${esc(label)}" class="${cl}" ${attrs}>${ic?I(ic):''}${show?'<span>'+esc(label)+'</span>':''}</button>`

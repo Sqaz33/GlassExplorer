@@ -9,14 +9,14 @@ function refreshLight(changed=false){
  if(!glass)return
  if(changed)updateTex=true
  if(raf)return
- raf=requestAnimationFrame(()=>{
+ raf=(document.hidden?setTimeout:requestAnimationFrame)(()=>{
  raf=0
  if(!sceneImg)return
  try{
  if(!renderer)renderer=lenses()
  if(renderer){renderer(updateTex);if(!body.classList.contains('rendered'))body.classList.add('rendered')}
  updateTex=false
- }catch(e){console.warn(e);body.classList.add('plain');renderer=()=>{}}
+ }catch(e){console.warn(e);canvas.dataset.error=String(e.stack||e);body.classList.add('plain');renderer=()=>{}}
  })
 }
 function lenses(){
@@ -140,4 +140,5 @@ if(glass){
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();body.classList.add('plain')})
  canvas.addEventListener('webglcontextrestored',()=>{renderer=null;body.classList.remove('plain');refreshLight(true)})
 }
+
 

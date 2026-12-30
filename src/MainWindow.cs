@@ -161,7 +161,7 @@ namespace Glass {
             string p=r.path??"";
             switch(r.action){
 #if TEST
-                case "smokeready": Smoke.Ready(this,Core);return Smoke.Root;
+                case "smokeready": await Smoke.Ready(this,Core);return Smoke.Root;
                 case "smokeend": Smoke.End(r.name);return null;
 #endif
                 case "init":return new {initial,folders=Files.Folders(),max=WindowState==WindowState.Maximized};
@@ -170,6 +170,7 @@ namespace Glass {
                     Watch("");
                     return await Task.Run(()=>Files.Drives());
                 case "cancel":if(pending!=null)pending.Cancel();return null;
+                case "virtual":if(pending!=null)pending.Cancel();Watch("");return null;
                 case "list":{
                     if(pending!=null)pending.Cancel();
                     var token=(pending=new CancellationTokenSource()).Token;
@@ -233,3 +234,4 @@ namespace Glass {
         }
     }
 }
+
