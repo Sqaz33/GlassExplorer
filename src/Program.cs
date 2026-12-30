@@ -1,0 +1,75 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Windows;
+using System.Security.Cryptography;
+using System.Runtime.CompilerServices;
+using Microsoft.Web.WebView2.Core;
+
+[assembly: AssemblyTitle("Liquid Explorer")]
+[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyProduct("Liquid Explorer")]
+
+namespace Liquid {
+    static class Program {
+        internal static readonly string Root = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LiquidExplorer"
+        );
+        internal static byte[] Read(string name) {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)) {
+                if (s == null) throw new FileNotFoundException(name);
+                using (var b = new MemoryStream()) { s.CopyTo(b); return b.ToArray(); }
+            }
+        }
+
+        [STAThread]
+        static void Main(string[] args) {
+            AppDomain.CurrentDomain.AssemblyResolve += delegate(object sender, ResolveEventArgs a) {
+                var name = new AssemblyName(a.Name).Name;
+                if (name == "Microsoft.Web.WebView2.Core" || name == "Microsoft.Web.WebView2.Wpf")
+                    return Assembly.Load(Read(name + ".dll"));
+                return null;
+            };
+            try { Start(args); } catch (Exception ex) { Fail(ex); }
+        }
+
+        internal static void Fail(Exception ex) {
+#if TEST
+            Smoke.End(ex.ToString());
+#else
+            MessageBox.Show("Не удалось запустить Liquid Explorer. Проверьте установку Microsoft Edge WebView2 Runtime.\n\n" +
+                ex.GetBaseException().Message, "Liquid Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (Application.Current != null) Application.Current.Shutdown(1);
+#endif
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void Start(string[] args) {
+#if TEST
+            Smoke.Init();
+#endif
+            const string loader = "WebView2Loader.dll";
+            byte[] binary = Read(loader);
+            using (var sha = SHA256.Create()) {
+                string hash = BitConverter.ToString(sha.ComputeHash(binary));
+                string dir = Path.Combine(Root, "runtime", hash.Substring(0, 23));
+                Directory.CreateDirectory(dir);
+                string target = Path.Combine(dir, loader);
+                if (!File.Exists(target)) {
+                    try {
+                        using (var f = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                            f.Write(binary, 0, binary.Length);
+                    } catch (IOException) { if (!File.Exists(target)) throw; }
+                }
+                using (var f = File.OpenRead(target)) {
+                    if (BitConverter.ToString(sha.ComputeHash(f)) != hash)
+                        throw new InvalidDataException("Проверка WebView2Loader.dll не пройдена.");
+                    CoreWebView2Environment.SetLoaderDllFolderPath(dir);
+                    CoreWebView2Environment.GetAvailableBrowserVersionString(null);
+                }
+            }
+            var app = new Application();
+            app.Run(new MainWindow(args.Length == 1 && Directory.Exists(args[0]) ? Path.GetFullPath(args[0]) : ""));
+        }
+    }
+}
