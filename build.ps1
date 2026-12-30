@@ -30,6 +30,7 @@ if ($Test) {
     $out = 'bin\Smoke.exe'
     $options += '/define:TEST','tests\Smoke.cs','/resource:tests\smoke.js,web/smoke.js'
 }
-& "$framework\csc.exe" @options "/out:$out" 'src\*.cs'
+& "$framework\csc.exe" "/out:$out" @options 'src\*.cs'
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
 Write-Output (Resolve-Path $out).Path
+
