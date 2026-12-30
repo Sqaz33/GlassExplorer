@@ -69,7 +69,7 @@ namespace Glass {
                 op.SetOwnerWindow(hwnd);
                 // Allow shell undo where supported. Leave collision and error dialogs enabled.
                 uint flags=0x40|0x200;
-                if(verb=="delete")flags|=0x80000|0x00400000;
+                if(verb=="delete")flags|=0x80000; // FOFX_RECYCLEONDELETE
                 if(verb=="copy"&&Array.TrueForAll(paths,p=>String.Equals(Path.GetDirectoryName(p),target,StringComparison.OrdinalIgnoreCase)))flags|=8;
                 op.SetOperationFlags(flags);
                 if(add||verb=="copy"||verb=="move"){
@@ -98,10 +98,17 @@ namespace Glass {
             } finally {if(dest!=zero)Marshal.Release(dest);Marshal.FinalReleaseComObject(op);}
         }
 
-        public static void Open(string path,bool properties){
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern bool SHObjectProperties(Ptr owner,uint type,string path,string page);
+
+        public static void Open(Ptr hwnd,string path,bool properties){
             path=Full(path);
             if(!File.Exists(path)&&!Directory.Exists(path))throw new FileNotFoundException("Объект больше не доступен.");
-            Process.Start(new ProcessStartInfo {FileName=path,UseShellExecute=true,Verb=properties?"properties":""});
+            if(properties){
+                if(!SHObjectProperties(hwnd,2,path,null))throw new InvalidOperationException("Не удалось открыть свойства объекта.");
+                return;
+            }
+            Process.Start(new ProcessStartInfo {FileName=path,UseShellExecute=true});
         }
         public static void Explorer(string folder){
             string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
@@ -110,7 +117,7 @@ namespace Glass {
             else if(!String.IsNullOrEmpty(folder)){
                 string p=Full(folder);
                 if(!File.Exists(p)&&!Directory.Exists(p))throw new FileNotFoundException("Объект больше не доступен.");
-                args=(Directory.Exists(p)?"":"/select,")+"\""+p.TrimEnd('\\')+(p.EndsWith(@":\")?@"\\":"")+"\"";
+                args=(Directory.Exists(p)?"":"/select,")+"\""+(p.EndsWith("\\")?p+".":p)+"\"";
             }
             Process.Start(new ProcessStartInfo(exe,args){UseShellExecute=false});
         }

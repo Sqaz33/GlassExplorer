@@ -12,13 +12,13 @@ using Microsoft.Web.WebView2.Core;
 
 namespace Glass {
     static class Program {
-        #if TEST
+#if TEST
         internal static readonly string Root = Smoke.Root;
 #else
         internal static readonly string Root = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlassExplorer"
         );
-        #endif
+#endif
         internal static byte[] Read(string name) {
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)) {
                 if (s == null) throw new FileNotFoundException(name);

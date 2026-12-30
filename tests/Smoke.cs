@@ -16,8 +16,13 @@ namespace Glass {
             File.WriteAllText(Path.Combine(Root,"example.txt"),"test");
             deadline=new Timer(s=>End("Timeout"),null,60000,Timeout.Infinite);
         }
+        public static async System.Threading.Tasks.Task Picture(CoreWebView2 core) {
+            using(var f=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"sample.png")))
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+        }
         public static async System.Threading.Tasks.Task Ready(MainWindow window,CoreWebView2 core){
             if(deadline==null)throw new Exception();
+            File.WriteAllBytes(Path.Combine(Root,"thumbnail.png"),Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="));
             using(var f=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"screen.png")))
                 await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"state.log"),await core.ExecuteScriptAsync("JSON.stringify([document.body.className,innerWidth,innerHeight,document.body.scrollHeight,document.querySelector('canvas').dataset.error,document.querySelector('section').offsetWidth,document.body.scrollWidth,Boolean(document.createElement('canvas').getContext('webgl2')),matchMedia('(prefers-reduced-transparency:reduce)').matches])"));

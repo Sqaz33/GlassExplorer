@@ -55,6 +55,13 @@ namespace Glass {
             Content=view;
             Loaded+=LoadedWindow;
             Closed+=delegate{closed=true;if(pending!=null)pending.Cancel();Watch("");view.Dispose();};
+            LocationChanged+=delegate {
+                if(!IsLoaded || WindowState==WindowState.Minimized)return;
+                var area=SystemParameters.WorkArea;
+                double x=(Left+ActualWidth/2-area.Left)/area.Width-0.5;
+                double y=(Top+ActualHeight/2-area.Top)/area.Height-0.5;
+                Notify("pan",new {x,y});
+            };
             StateChanged+=delegate{Notify("state",WindowState==WindowState.Maximized);};
             AllowDrop=true;
             PreviewDragOver+=delegate(object s,DragEventArgs e) {
@@ -162,6 +169,7 @@ namespace Glass {
             switch(r.action){
 #if TEST
                 case "smokeready": await Smoke.Ready(this,Core);return Smoke.Root;
+                case "picture":await Smoke.Picture(Core);return null;
                 case "smokeend": Smoke.End(r.name);return null;
 #endif
                 case "init":return new {initial,folders=Files.Folders(),max=WindowState==WindowState.Maximized};
@@ -182,8 +190,8 @@ namespace Glass {
                 case "lookup":return await Task.Run(()=>r.paths.Select(Entry.Lookup).Where(o=>o!=null).ToArray());
                 case "wallpaper":return await Task.Run(()=>Files.Wallpaper());
                 case "thumb":return await Task.Run(()=>Shell.Thumbnail(p,r.name=="large"?640:100));
-                case "open":Shell.Open(p,false);break;
-                case "props":Shell.Open(p,true);break;
+                case "open":Shell.Open(Handle,p,false);break;
+                case "props":Shell.Open(Handle,p,true);break;
                 case "explorer":Shell.Explorer(p);break;
                 case "system":Shell.Menu(p,Handle);break;
                 case "clipboard":{
