@@ -11,7 +11,15 @@ const bg = '/assets/night.webp',
       return fallback;
     }
   };
-const glassDefaults = { blur: 19, tint: 52, transparency: 45, controls: 34, edge: 72, shine: 70 };
+const glassDefaults = {
+  blur: 19,
+  softness: 5,
+  tint: 30,
+  transparency: 45,
+  controls: 34,
+  edge: 72,
+  shine: 70,
+};
 const previous = saved('prefs', {});
 const prefs = Object.assign(
   {
@@ -37,6 +45,7 @@ if (previous.transparency == null && Number.isFinite(previous.opacity)) {
   if (previous.opacity !== oldDefault || prefs.wall !== 'none')
     prefs.transparency = Math.max(0, Math.min(100, 100 - previous.opacity));
 }
+if (previous.softness == null && previous.tint === 52) prefs.tint = glassDefaults.tint;
 delete prefs.opacity;
 delete prefs.frost;
 let blur = prefs.blur,
@@ -100,6 +109,11 @@ function report(err) {
 window.addEventListener('unhandledrejection', (e) => report(e.reason));
 chrome.webview.addEventListener('message', (e) => {
   const { id, value, error, topic } = e.data;
+  if (topic === 'active') {
+    activeWindow = value;
+    syncLive();
+    return;
+  }
   if (topic === 'pan') {
     offsetX = Math.max(-0.045, Math.min(0.045, value.x * 0.26));
     offsetY = Math.max(-0.045, Math.min(0.045, value.y * 0.26));

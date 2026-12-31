@@ -600,6 +600,10 @@ dialog:has(#appearance)::backdrop {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
+#liveBox {
+  display: grid;
+  gap: 6px;
+}
 #transparencyOptions,
 #lensOptions {
   display: grid;

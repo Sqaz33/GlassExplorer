@@ -143,6 +143,51 @@
         prefs.wall === 'none',
       'Glass reset',
     );
+    phase = 'live grid';
+    assert(!liveEnabled && !liveFrame && !(await call('frame')), 'Capture must be opt-in');
+    if (!body.classList.contains('plain')) {
+      dlg.close();
+      testFrame = true;
+      assert(await call('grid'), 'Cannot share a test frame');
+      await sleep(350);
+      assert(liveFrame && !canvas.dataset.error, 'Missing live frame ' + canvas.dataset.error);
+      await call('picture', { name: 'grid' });
+      const gl = canvas.getContext('webgl2');
+      const pane = $('.panel').getBoundingClientRect();
+      const y = Math.floor(canvas.height * 0.41);
+      const readEdge = () => {
+        const line = new Uint8Array(4 * 20);
+        gl.readPixels(
+          Math.floor((pane.x * canvas.width) / innerWidth),
+          y,
+          20,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          line,
+        );
+        return line;
+      };
+      prefs.shine = 0;
+      prefs.softness = 0;
+      prefs.transparency = 0;
+      refreshLight();
+      await sleep(150);
+      const curved = readEdge();
+      prefs.edge = 0;
+      refreshLight();
+      await sleep(150);
+      const flat = readEdge();
+      assert(
+        curved.some((v, i) => Math.abs(v - flat[i]) > 50),
+        'Edge does not displace pixels',
+      );
+      testFrame = false;
+      dropFrame();
+      Object.assign(prefs, glassDefaults);
+      setLook();
+      settings();
+    }
     phase = 'wallpaper';
     $('[data-wall="builtin"]').click();
     for (let i = 0; i < 60 && !sceneImg; i++) await sleep(50);

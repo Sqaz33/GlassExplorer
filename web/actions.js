@@ -200,6 +200,9 @@ function updateWallControls(message = '') {
   $('#wallHelp').textContent = message || wallpaperChoices[prefs.wall][2];
   $('#wallBlur').hidden = prefs.wall === 'none' || body.classList.contains('plain');
   const reduced = matchMedia('(prefers-reduced-transparency:reduce)').matches;
+  $('#liveBox').hidden = body.classList.contains('plain');
+  $('#softness').hidden = !liveEnabled || prefs.wall !== 'none';
+  liveStatus();
   $('#lensOptions').hidden = body.classList.contains('plain');
   $('#transparencyOptions').hidden = reduced;
   $('#reducedHint').hidden = !reduced;
@@ -220,8 +223,13 @@ function settings() {
     `<section id="appearance">
  <div class="pair"><h3>Жидкое стекло</h3><button data-a="resetGlass" type="button" class="reset">Сбросить</button></div>
  <small id="reducedHint" hidden>В Windows отключены эффекты прозрачности.</small>
+ <div id="liveBox">
+ <label class="pair">Живая линза<input type="checkbox" id="liveToggle" ${liveEnabled ? 'checked' : ''}></label>
+ <small id="liveHint"></small>
+ <div id="softness">${range('softness', 'Размытие за стеклом', 0, 24, ' px')}</div>
+ </div>
  <div id="transparencyOptions">
- ${range('transparency', 'Прозрачность окна', 0, 100, '%', 'При 100% видны только грани, текст и значки.')}
+ ${range('transparency', 'Прозрачность окна', 0, 100, '%', 'При 100% остаются преломление, текст и значки.')}
  ${range('controls', 'Прозрачность элементов', 0, 100, '%', 'Боковая панель, кнопки, поиск и карточки дисков.')}
  ${range('tint', 'Затемнение стекла', 15, 92, '%')}
  </div>
@@ -241,9 +249,22 @@ function settings() {
  ${ck('hidden', 'Показывать скрытые и системные файлы')}
  ${range('scale', 'Размер текста', 85, 125, '%')}</div>
  <div class="pair settingsFoot">${b('forget', 'clock-3', 'Очистить недавние', true)}${b('licenses', '', 'Лицензии', true)}</div>
- <small>Glass Explorer · 0.1.0 beta 4</small></section>`,
+ <small>Glass Explorer · 0.1.0 beta 5</small></section>`,
   );
   updateWallControls();
+  $('#liveToggle').onchange = async (e) => {
+    const input = e.target;
+    input.disabled = true;
+    try {
+      liveEnabled = await call('live', { name: input.checked ? 'on' : 'off' });
+      if (liveEnabled && prefs.wall !== 'none') await wall('none');
+      syncLive();
+      updateWallControls();
+    } finally {
+      input.disabled = false;
+      input.checked = liveEnabled;
+    }
+  };
   $('#upload').onchange = async (e) => {
     const input = e.target,
       file = input.files[0];
@@ -596,6 +617,9 @@ async function start() {
   main.innerHTML = '<div class="loading">Открываем диски…</div>';
   const init = await call('init');
   folders = init.folders;
+  liveEnabled = init.liveEnabled;
+  activeWindow = init.active;
+  syncLive();
   body.classList.toggle('max', init.max);
   await go(init.initial);
   if (init.showSettings) settings();

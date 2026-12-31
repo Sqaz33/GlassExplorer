@@ -16,8 +16,20 @@ namespace Glass {
             File.WriteAllText(Path.Combine(Root,"example.txt"),"test");
             deadline=new Timer(s=>End("Timeout"),null,60000,Timeout.Infinite);
         }
+        public static void Grid(CoreWebView2SharedBuffer buffer,int w,int h) {
+            var bytes=new byte[w*h*4];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int i=(y*w+x)*4;
+                bool line=x%44<4 || y%44<4;
+                bytes[i]=(byte)(line?185:31);
+                bytes[i+1]=(byte)(line?210:48);
+                bytes[i+2]=(byte)(line?233:65);
+                bytes[i+3]=255;
+            }
+            using(var stream=buffer.OpenStream())stream.Write(bytes,0,bytes.Length);
+        }
         public static async System.Threading.Tasks.Task Picture(CoreWebView2 core, string name) {
-            if(name!="settings" && name!="with-wall" && name!="cleared")name="sample";
+            if(name!="grid" && name!="settings" && name!="with-wall" && name!="cleared")name="sample";
             using(var f=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png")))
                 await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
         }

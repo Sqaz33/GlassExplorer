@@ -7,8 +7,97 @@ let raf = 0,
   canvas = $('#optics'),
   px = -400,
   py = -400;
+let liveEnabled = false,
+  activeWindow = false,
+  liveFrame = false;
+let liveTimer,
+  requesting = false,
+  liveFailure = false,
+  testFrame = false;
+function wantLive() {
+  return (
+    liveEnabled &&
+    activeWindow &&
+    !document.hidden &&
+    prefs.wall === 'none' &&
+    !body.classList.contains('plain') &&
+    !matchMedia('(prefers-reduced-transparency:reduce)').matches
+  );
+}
+function liveStatus() {
+  const hint = $('#liveHint');
+  if (!hint) return;
+  const text = !liveEnabled
+    ? 'Читает область экрана под окном. Кадры не сохраняются и не отправляются.'
+    : prefs.wall !== 'none'
+      ? 'На паузе. Выберите «Без обоев» для живой линзы.'
+      : liveFailure
+        ? 'Нет изображения. Используется обычная прозрачность.'
+        : !activeWindow
+          ? 'Пауза, пока окно неактивно.'
+          : liveFrame
+            ? 'Работает локально, без записи и отправки кадров.'
+            : 'Подключение…';
+  if (hint.textContent !== text) hint.textContent = text;
+}
+function dropFrame() {
+  if (liveFrame) {
+    liveFrame = false;
+    refreshLight(true);
+  }
+  liveStatus();
+}
+function syncLive() {
+  clearTimeout(liveTimer);
+  if (!wantLive()) {
+    if (requesting || liveFrame || liveFailure) call('stopLens').catch(report);
+    liveFailure = false;
+    dropFrame();
+    return;
+  }
+  if (!requesting) liveTimer = setTimeout(pullFrame, 0);
+}
+async function pullFrame() {
+  if (!wantLive() || requesting) return;
+  requesting = true;
+  try {
+    if (!(await call('frame')) && wantLive()) {
+      liveFailure = true;
+      dropFrame();
+    }
+  } catch {
+    liveFailure = true;
+    dropFrame();
+  } finally {
+    requesting = false;
+    if (wantLive()) liveTimer = setTimeout(pullFrame, liveFailure ? 1500 : 44);
+  }
+}
+chrome.webview.addEventListener('sharedbufferreceived', (event) => {
+  const data = event.getBuffer();
+  try {
+    if ((!testFrame && !wantLive()) || !renderer) return;
+    const { w, h } = event.additionalData;
+    if (w * h * 4 !== data.byteLength) return;
+    const first = !liveFrame;
+    liveFrame = true;
+    liveFailure = false;
+    renderer(updateTex, { w, h, bytes: new Uint8Array(data) });
+    updateTex = false;
+    if (first && !testFrame) call('lensReady').catch(report);
+    liveStatus();
+  } catch (e) {
+    liveFailure = true;
+    dropFrame();
+    canvas.dataset.error = String(e);
+  } finally {
+    chrome.webview.releaseBuffer(data);
+  }
+});
+document.addEventListener('visibilitychange', syncLive);
 function setWall(img = null) {
   sceneImg = img;
+  syncLive();
   body.classList.toggle('no-wall', !img);
   if (img) body.style.setProperty('--wall', 'url("' + img.src + '")');
   else body.style.removeProperty('--wall');
@@ -82,28 +171,37 @@ function lenses() {
  uniform vec2 size,mouse,pan;
  uniform vec4 rect;
  uniform float radius,thickness,trans,level,bend,shine,opacity;
- uniform bool hasImage;
+ uniform bool hasImage,live;
+ uniform float softness;
  float bell(float v){return exp(-v*v);}
  void main(){
  vec2 rel=pos-rect.xy, q=abs(rel)-rect.zw+radius;
  float d=radius-(length(max(q,0.))+min(max(q.x,q.y),0.));
  if(d<0.) discard;
  vec2 norm=sign(rel)*(max(q.x,q.y)>0.?normalize(max(q,vec2(.0001))):(q.x>q.y?vec2(1.,0.):vec2(0.,1.)));
- // A circular bevel bends rays most at the silhouette. Use a second,
- // reflected ray on the lip, with dispersion across its steepest part.
- float t=clamp(1.-d/thickness,0.,1.);
- float slope=t*t*(3.-2.*t);
- float angle=asin(min(.999,slope));
- float ref=sin(angle-asin(slope/1.49));
- vec2 shift=norm*thickness*ref*(hasImage?3.4:8.5)*bend;
+ // The lens profile from Liquid.html. Rays fold back near the outer lip.
+ float rim=1.-smoothstep(0.,thickness,d);
+ float slope=pow(rim,.68);
+ float ref=slope*(1.1-.6*slope*slope);
+ vec2 shift=norm*(ref*thickness*2.7+rim*3.)*bend*1.35;
+ // Deflect the tangential component too, so crossing lines curl into
+ // the corners rather than ending at a straight, glowing border.
+ vec2 tangent=rel-norm*dot(rel,norm);
+ shift+=tangent/max(rect.zw,vec2(1.))*thickness*rim*bend*1.35;
  vec2 uv=(pos-shift)/size;
  if(hasImage) uv=(uv-.5)*.91+.5+pan;
- vec2 split=norm*slope*bend*2.25/size;
- vec3 img=vec3(texture(sharpTex,uv+split).r,texture(sharpTex,uv).g,texture(sharpTex,uv-split).b);
- vec3 frost=texture(fogTex,uv).rgb;
- vec3 surface=mix(frost,img,slope*bend);
- vec3 col=mix(surface,vec3(.012),trans);
- col+=vec3(.046)*level;
+ vec2 split=norm*rim*rim*bend*1.6/size;
+ vec3 img=vec3(textureLod(sharpTex,uv+split,0.).r,textureLod(sharpTex,uv,0.).g,textureLod(sharpTex,uv-split,0.).b);
+ vec3 frost;
+ if(live) {
+   img=img.bgr;
+   vec2 stepUV=vec2(softness*.31)/size;
+   float lod=log2(max(1.,softness));
+   frost=(textureLod(sharpTex,uv+stepUV,lod).bgr+textureLod(sharpTex,uv-stepUV,lod).bgr+
+     textureLod(sharpTex,uv+stepUV*vec2(1.,-1.),lod).bgr+textureLod(sharpTex,uv-stepUV*vec2(1.,-1.),lod).bgr)*.25;
+ } else frost=texture(fogTex,uv).rgb;
+ vec3 surface=mix(frost,img,pow(rim,2.4)*.83);
+ vec3 col=surface*(1.-trans*(1.-.52*rim*bend));
  vec2 delta=mouse-pos;
  float pointer=exp(-length(delta)/155.);
  vec2 lightDir=normalize(vec2(-.64,-.83)+delta*.006*pointer);
@@ -116,17 +214,20 @@ function lenses() {
  float lip=bell(d/.86);
  float hot=bell((d-.85)/1.14);
  float caustic=bell((d/thickness-.36-.13*wave)/.15);
- vec3 reflection=texture(sharpTex,clamp((pos+norm*thickness*1.6)/size,0.,1.)).rgb;
- col+=bend*slope*(reflection*.47-col*.3);
- if(!hasImage) col+=max(img-frost,vec3(0.))*slope*bend*.67;
+ vec3 reflection=textureLod(sharpTex,clamp((pos+norm*26.)/size,0.,1.),0.).rgb;
+ if(live) reflection=reflection.bgr;
+ col+=bend*rim*reflection*.25;
+ if(!hasImage && !live) col+=max(img-frost,vec3(0.))*slope*bend*.67;
  col+=shine*(vec3(1.)*
    (lip*(.14+.68*spot+.49*wave)+hot*(.03+.34*spot+.6*flash))+
    vec3(.79)*(fresnel*(.09+.19*wave+.2*flash)+caustic*bend*(.01+.28*spot+.065*wave+.32*flash)));
  col+=shine*pointer*vec3(.084)*(.68+level);
- // The local reflection map includes drive icons. Use only their
- // luminance on clear glass. Only explicit wallpapers supply colour.
- if(!hasImage) col=vec3(dot(col,vec3(.2126,.7152,.0722)));
- float alpha=opacity+(1.-opacity)*clamp(shine*(lip+.64*hot+.25*caustic*bend),0.,1.);
+ if(!hasImage && !live) col=vec3(dot(col,vec3(.2126,.7152,.0722)));
+ float optical=(live || hasImage) ? bend*rim*1.48 : 0.;
+ float fill=opacity;
+ // Avoid superimposing the undistorted desktop on the refracted edge.
+ if(live) fill=1.-pow(1.-opacity,2.);
+ float alpha=fill+(1.-fill)*clamp(optical+shine*(lip+.64*hot+.25*caustic*bend),0.,1.);
  // A transparent control reveals the panel beneath it. Keep the thin
  // specular rim independent so the window is still easy to find.
  result=vec4(clamp(col,0.,1.)*alpha,alpha);
@@ -204,7 +305,7 @@ function lenses() {
     }
   }
   // Build a low-resolution illumination map from the visible controls.
-  // Never read pixels from the desktop or other applications.
+  // Used only when neither a wallpaper nor a live frame is available.
   let lightKey = '';
   const drives = ['system', 'drive'].map((name) => {
     const img = new Image();
@@ -230,7 +331,7 @@ function lenses() {
     off.width = Math.ceil(innerWidth / 3);
     off.height = Math.ceil(innerHeight / 3);
     ctx.scale(off.width / innerWidth, off.height / innerHeight);
-    ctx.fillStyle = '#303030';
+    ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     // Only the refracted rays see the crisp silhouettes. Paint the diffuse
     // sampler first so the silhouettes never show through the central pane.
@@ -257,9 +358,32 @@ function lenses() {
   }
   let cache = {};
   const u = (k) => cache[k] || (cache[k] = uni(k));
-  return (tex) => {
-    if (tex) upload();
-    if (!sceneImg) localLight();
+  let frameWidth = 0,
+    frameHeight = 0;
+  return (tex, frame) => {
+    if (tex) {
+      upload();
+      frameWidth = 0;
+    }
+    if (frame) {
+      g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, textures[0]);
+      if (frameWidth !== frame.w || frameHeight !== frame.h) {
+        frameWidth = frame.w;
+        frameHeight = frame.h;
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+        for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T])
+          g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, frame.w, frame.h, 0, g.RGBA, g.UNSIGNED_BYTE, frame.bytes);
+      } else {
+        g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, frame.w, frame.h, g.RGBA, g.UNSIGNED_BYTE, frame.bytes);
+      }
+      g.generateMipmap(g.TEXTURE_2D);
+    }
+    if (!sceneImg && !liveFrame) localLight();
+    g.uniform1i(u('live'), liveFrame ? 1 : 0);
+    g.uniform1f(u('softness'), prefs.softness * devicePixelRatio);
     g.uniform1i(u('hasImage'), sceneImg ? 1 : 0);
     g.uniform1f(u('shine'), prefs.shine / 70);
     g.uniform1f(u('bend'), prefs.edge / 100);
@@ -331,10 +455,12 @@ function lenses() {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     body.classList.add('plain');
+    syncLive();
   });
   canvas.addEventListener('webglcontextrestored', () => {
     renderer = null;
     body.classList.remove('plain');
+    syncLive();
     refreshLight(true);
   });
 }

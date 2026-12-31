@@ -30,6 +30,10 @@ namespace Glass {
         const string Home=Origin+"web/index.html";
         readonly WebView2CompositionControl view;
         readonly string initial;
+        readonly string consent=Path.Combine(Program.Root,"live.enabled");
+        bool liveEnabled, drawing, stopAfterDraw;
+        LensWorker lens;
+        CoreWebView2SharedBuffer shared;
         readonly bool showSettings;
         readonly JavaScriptSerializer json=new JavaScriptSerializer {MaxJsonLength=Int32.MaxValue};
         CancellationTokenSource pending;
@@ -41,6 +45,7 @@ namespace Glass {
 
         public MainWindow(string start,bool settings){
             showSettings=settings;
+            liveEnabled=File.Exists(consent);
             initial=start;
             Title="Glass Explorer";
             Width=Math.Min(1180,SystemParameters.WorkArea.Width*.95);
@@ -56,7 +61,7 @@ namespace Glass {
             view.AllowExternalDrop=false;
             Content=view;
             Loaded+=LoadedWindow;
-            Closed+=delegate{closed=true;if(pending!=null)pending.Cancel();Watch("");view.Dispose();};
+            Closed+=delegate{closed=true;StopLens();if(pending!=null)pending.Cancel();Watch("");view.Dispose();};
             LocationChanged+=delegate {
                 if(!IsLoaded || WindowState==WindowState.Minimized)return;
                 var area=SystemParameters.WorkArea;
@@ -64,6 +69,8 @@ namespace Glass {
                 double y=(Top+ActualHeight/2-area.Top)/area.Height-0.5;
                 Notify("pan",new {x,y});
             };
+            Activated+=delegate{Notify("active",true);};
+            Deactivated+=delegate{StopLens();Notify("active",false);};
             StateChanged+=delegate{Notify("state",WindowState==WindowState.Maximized);};
             AllowDrop=true;
             PreviewDragOver+=delegate(object s,DragEventArgs e) {
@@ -166,6 +173,41 @@ namespace Glass {
         [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool ReleaseCapture();
         [System.Runtime.InteropServices.DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr wp,IntPtr lp);
 
+        void StopLens() {
+            if(!closed)Title="Glass Explorer";
+            if(drawing){stopAfterDraw=true;return;}
+            if(lens!=null){lens.Dispose();lens=null;}
+            if(shared!=null){shared.Dispose();shared=null;}
+        }
+
+        async Task<object> Frame(bool fixture) {
+            if(drawing || closed || (!fixture && (!liveEnabled || !IsActive || WindowState==WindowState.Minimized)))return false;
+            LiveLens.Rect rect;
+            if(!LiveLens.GetWindowRect(Handle,out rect))return false;
+            int w=rect.Right-rect.Left,h=rect.Bottom-rect.Top;
+            if(w<=0 || h<=0 || (long)w*h>16777216)return false;
+            drawing=true;
+            try {
+                ulong size=(ulong)w*(ulong)h*4;
+                if(shared==null || shared.Size!=size) {
+                    if(shared!=null)shared.Dispose();
+                    shared=Core.Environment.CreateSharedBuffer(size);
+                }
+#if TEST
+                if(fixture)Smoke.Grid(shared,w,h);
+                else
+#endif
+                {
+                    if(lens==null)lens=new LensWorker();
+                    if(!await lens.Draw(Handle,rect,shared.Buffer)){stopAfterDraw=true;return false;}
+                }
+                if(closed || stopAfterDraw || Core.Source!=Home)return false;
+                Core.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadOnly,json.Serialize(new {w,h}));
+                return true;
+            } catch(Exception) {stopAfterDraw=true;return false;}
+            finally {drawing=false;if(stopAfterDraw){stopAfterDraw=false;StopLens();}}
+        }
+
         async Task<object> HandleRequest(Request r) {
             string p=r.path??"";
             switch(r.action){
@@ -173,8 +215,17 @@ namespace Glass {
                 case "smokeready": await Smoke.Ready(this,Core);return Smoke.Root;
                 case "picture":await Smoke.Picture(Core,r.name);return null;
                 case "smokeend": Smoke.End(r.name);return null;
+                case "grid":return await Frame(true);
 #endif
-                case "init":return new {initial,showSettings,folders=Files.Folders(),max=WindowState==WindowState.Maximized};
+                case "live":
+                    if(r.name=="on")File.WriteAllText(consent,"1");
+                    else {StopLens();File.Delete(consent);}
+                    liveEnabled=r.name=="on";
+                    return liveEnabled;
+                case "lensReady":if(liveEnabled && IsActive && shared!=null)Title="Glass Explorer · Живая линза";return null;
+                case "stopLens":StopLens();return null;
+                case "frame":return await Frame(false);
+                case "init":return new {initial,showSettings,liveEnabled,active=IsActive,folders=Files.Folders(),max=WindowState==WindowState.Maximized};
                 case "home":
                     if(pending!=null)pending.Cancel();
                     Watch("");
