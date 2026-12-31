@@ -16,6 +16,17 @@ namespace Glass {
             File.WriteAllText(Path.Combine(Root,"example.txt"),"test");
             deadline=new Timer(s=>End("Timeout"),null,60000,Timeout.Infinite);
         }
+        static readonly System.Diagnostics.Stopwatch motion=new System.Diagnostics.Stopwatch();
+        static double initialLeft;
+        public static void Move(MainWindow window,string step) {
+            if(step=="start")initialLeft=window.Left;
+            motion.Restart();
+            window.Left=initialLeft+(step=="back"?0:15);
+        }
+        public static double MotionMs() {return motion.Elapsed.TotalMilliseconds;}
+        public static void Metrics(string metrics) {
+            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"motion.log"),metrics);
+        }
         public static void Grid(CoreWebView2SharedBuffer buffer,int w,int h) {
             var bytes=new byte[w*h*4];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){

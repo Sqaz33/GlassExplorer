@@ -67,7 +67,9 @@ namespace Glass {
                 var area=SystemParameters.WorkArea;
                 double x=(Left+ActualWidth/2-area.Left)/area.Width-0.5;
                 double y=(Top+ActualHeight/2-area.Top)/area.Height-0.5;
-                Notify("pan",new {x,y});
+                LiveLens.Rect r;
+                if(LiveLens.GetWindowRect(Handle,out r))
+                    Notify("pan",new {x,y,left=r.Left,top=r.Top});
             };
             Activated+=delegate{Notify("active",true);};
             Deactivated+=delegate{StopLens();Notify("active",false);};
@@ -202,7 +204,12 @@ namespace Glass {
                     if(!await lens.Draw(Handle,rect,shared.Buffer)){stopAfterDraw=true;return false;}
                 }
                 if(closed || stopAfterDraw || Core.Source!=Home)return false;
-                Core.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadOnly,json.Serialize(new {w,h}));
+                // The window can move while the worker is capturing. The source
+                // origin belongs to the texture, not the current window.
+                LiveLens.Rect now;
+                if(!LiveLens.GetWindowRect(Handle,out now))return false;
+                var meta=new {w,h,srcX=rect.Left,srcY=rect.Top,left=now.Left,top=now.Top};
+                Core.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadOnly,json.Serialize(meta));
                 return true;
             } catch(Exception) {stopAfterDraw=true;return false;}
             finally {drawing=false;if(stopAfterDraw){stopAfterDraw=false;StopLens();}}
@@ -216,6 +223,9 @@ namespace Glass {
                 case "picture":await Smoke.Picture(Core,r.name);return null;
                 case "smokeend": Smoke.End(r.name);return null;
                 case "grid":return await Frame(true);
+                case "motion":Smoke.Move(this,r.name);return null;
+                case "elapsed":return Smoke.MotionMs();
+                case "metrics":Smoke.Metrics(r.name);return null;
 #endif
                 case "live":
                     if(r.name=="on")File.WriteAllText(consent,"1");

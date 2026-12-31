@@ -13,7 +13,7 @@ const bg = '/assets/night.webp',
   };
 const glassDefaults = {
   blur: 19,
-  softness: 5,
+  softness: 8,
   tint: 30,
   transparency: 45,
   controls: 34,
@@ -46,6 +46,8 @@ if (previous.transparency == null && Number.isFinite(previous.opacity)) {
     prefs.transparency = Math.max(0, Math.min(100, 100 - previous.opacity));
 }
 if (previous.softness == null && previous.tint === 52) prefs.tint = glassDefaults.tint;
+if (previous.opticsVersion == null && previous.softness === 5) prefs.softness = glassDefaults.softness;
+prefs.opticsVersion = 2;
 delete prefs.opacity;
 delete prefs.frost;
 let blur = prefs.blur,
@@ -115,6 +117,7 @@ chrome.webview.addEventListener('message', (e) => {
     return;
   }
   if (topic === 'pan') {
+    moveLens(value.left, value.top);
     offsetX = Math.max(-0.045, Math.min(0.045, value.x * 0.26));
     offsetY = Math.max(-0.045, Math.min(0.045, value.y * 0.26));
     refreshLight();

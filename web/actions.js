@@ -229,7 +229,7 @@ function settings() {
  <div id="softness">${range('softness', 'Размытие за стеклом', 0, 24, ' px')}</div>
  </div>
  <div id="transparencyOptions">
- ${range('transparency', 'Прозрачность окна', 0, 100, '%', 'При 100% остаются преломление, текст и значки.')}
+ ${range('transparency', 'Прозрачность окна', 0, 100, '%', 'При 100% нет затемнения. Размытие регулируется отдельно.')}
  ${range('controls', 'Прозрачность элементов', 0, 100, '%', 'Боковая панель, кнопки, поиск и карточки дисков.')}
  ${range('tint', 'Затемнение стекла', 15, 92, '%')}
  </div>
@@ -249,7 +249,7 @@ function settings() {
  ${ck('hidden', 'Показывать скрытые и системные файлы')}
  ${range('scale', 'Размер текста', 85, 125, '%')}</div>
  <div class="pair settingsFoot">${b('forget', 'clock-3', 'Очистить недавние', true)}${b('licenses', '', 'Лицензии', true)}</div>
- <small>Glass Explorer · 0.1.0 beta 5</small></section>`,
+ <small>Glass Explorer · 0.1.0 beta 6</small></section>`,
   );
   updateWallControls();
   $('#liveToggle').onchange = async (e) => {

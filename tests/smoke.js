@@ -182,6 +182,64 @@
         curved.some((v, i) => Math.abs(v - flat[i]) > 50),
         'Edge does not displace pixels',
       );
+      phase = 'live blur and motion';
+      // Compare a flat patch against the same physical screen pixels after
+      // moving the native window. No desktop capture is used for this test.
+      const sampleY =
+        canvas.height -
+        1 -
+        Math.floor(
+          ((Math.floor((innerHeight * devicePixelRatio * 0.53) / 44) * 44 + 21) * canvas.height) /
+            (innerHeight * devicePixelRatio),
+        );
+      function row() {
+        const line = new Uint8Array(224 * 4);
+        gl.readPixels(Math.floor(canvas.width * 0.41), sampleY, 224, 1, gl.RGBA, gl.UNSIGNED_BYTE, line);
+        return line;
+      }
+      const contrast = (line) => {
+        const red = line.filter((_, i) => i % 4 === 0);
+        return Math.max(...red) - Math.min(...red);
+      };
+      const next = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      prefs.transparency = 85;
+      prefs.shine = 0;
+      refreshLight();
+      await next();
+      const sharp = row();
+      prefs.softness = 12;
+      refreshLight();
+      await next();
+      const blurred = row();
+      assert(
+        blurred.every((v, i) => i % 4 !== 3 || v === 255),
+        'Sharp desktop leaking through',
+      );
+      assert(contrast(sharp) > 80 && contrast(blurred) < contrast(sharp) * 0.45, 'Background remains sharp');
+      prefs.softness = 8;
+      refreshLight();
+      await next();
+      const base = row();
+      const timings = [];
+      for (let i = 0; i < 12; i++) {
+        const was = windowX;
+        await call('motion', { name: i % 2 ? 'back' : i === 0 ? 'start' : 'step' });
+        for (let n = 0; n < 40 && windowX === was; n++) await next();
+        assert(windowX !== was, 'Window position not delivered');
+        await next();
+        const moved = row();
+        const dx = Math.round(((windowX - sourceX) * canvas.width) / (devicePixelRatio * innerWidth));
+        const ms = await call('elapsed');
+        timings.push(+ms.toFixed(2));
+        for (let p = 48; p < 160; p++)
+          assert(
+            Math.abs(moved[p * 4] - base[(p + dx) * 4]) <= 6,
+            'Texture followed window instead of screen',
+          );
+      }
+      await call('metrics', {
+        name: JSON.stringify({ sharp: contrast(sharp), blurred: contrast(blurred), timings }),
+      });
       testFrame = false;
       dropFrame();
       Object.assign(prefs, glassDefaults);
