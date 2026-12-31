@@ -47,7 +47,126 @@
     render();
     await sleep(500);
     assert(document.querySelectorAll('.drive').length === 2, 'Two-drive layout');
+    phase = 'no wallpaper';
+    assert(
+      prefs.wall === 'none' && !sceneImg && body.classList.contains('no-wall'),
+      'Expected no wallpaper by default',
+    );
+    assert(wallpaperMode('default') === 'none', 'Beta 1 migration failed');
+    assert(
+      wallpaperMode('builtin') === 'builtin' &&
+        wallpaperMode('custom') === 'custom' &&
+        wallpaperMode('windows') === 'windows',
+      'Explicit choice was lost',
+    );
+    assert(
+      !performance.getEntriesByType('resource').some((r) => r.name.endsWith('night.webp')),
+      'Default loaded the built-in wallpaper',
+    );
     await call('picture');
+    settings();
+    assert(
+      $('#wallBlur').hidden && $('[data-wall="none"]').getAttribute('aria-pressed') === 'true',
+      'Wallpaper controls out of sync',
+    );
+    await sleep(220);
+    await call('picture', { name: 'settings' });
+    phase = 'glass controls';
+    function adjust(key, value) {
+      const input = dlg.querySelector('[data-pref="' + key + '"]');
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      assert(saved('prefs', {})[key] === value, 'Cannot save ' + key);
+    }
+    const before = canvas.toDataURL();
+    adjust('edge', 0);
+    adjust('shine', 0);
+    await sleep(150);
+    assert(body.classList.contains('plain') || before !== canvas.toDataURL(), 'No shader change');
+    phase = 'transparency';
+    if (!body.classList.contains('plain')) {
+      const gl = canvas.getContext('webgl2');
+      const pixel = (x, y) => {
+        const color = new Uint8Array(4);
+        gl.readPixels(
+          Math.floor((x * canvas.width) / innerWidth),
+          canvas.height - 1 - Math.floor((y * canvas.height) / innerHeight),
+          1,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          color,
+        );
+        assert(color[0] === color[1] && color[1] === color[2], 'Tinted clear glass');
+        return color[3];
+      };
+      const pane = $('.panel').getBoundingClientRect();
+      const nav = rail.getBoundingClientRect();
+      const card = $('.drive').getBoundingClientRect();
+      const panelAlpha = () => pixel(pane.left + 90, pane.top + 80);
+      const railAlpha = () => pixel(nav.left + nav.width / 2, nav.top + nav.height / 2);
+      const cardAlpha = () => pixel(card.left + card.width / 2, card.top + card.height / 2);
+      assert(
+        pixel(0, 0) === 0 &&
+          pixel(pane.left + 2, pane.top + 2) === 0 &&
+          pixel((nav.right + pane.left) / 2, nav.top + 60) === 0,
+        'Nonempty pixels outside the panes',
+      );
+      adjust('transparency', 100);
+      adjust('controls', 0);
+      await sleep(180);
+      assert(
+        panelAlpha() === 0 && railAlpha() === 255 && cardAlpha() === 255,
+        'Clear window + opaque controls',
+      );
+      adjust('transparency', 0);
+      adjust('controls', 100);
+      await sleep(180);
+      assert(
+        panelAlpha() === 255 && railAlpha() === 0 && cardAlpha() === 255,
+        'Controls punched through panel',
+      );
+      adjust('transparency', 50);
+      await sleep(180);
+      assert(Math.abs(panelAlpha() - 128) <= 1 && panelAlpha() === cardAlpha(), 'Half transparent panel');
+      adjust('transparency', 100);
+      await sleep(180);
+      assert(panelAlpha() === 0 && cardAlpha() === 0 && railAlpha() === 0, 'Glass still opaque');
+    }
+    $('[data-a="resetGlass"]').click();
+    await sleep(200);
+    assert(
+      prefs.transparency === glassDefaults.transparency &&
+        prefs.controls === glassDefaults.controls &&
+        prefs.edge === glassDefaults.edge &&
+        prefs.shine === glassDefaults.shine &&
+        prefs.wall === 'none',
+      'Glass reset',
+    );
+    phase = 'wallpaper';
+    $('[data-wall="builtin"]').click();
+    for (let i = 0; i < 60 && !sceneImg; i++) await sleep(50);
+    assert(
+      sceneImg && !$('#wallBlur').hidden && prefs.wall === 'builtin' && dlg.open,
+      'Cannot enable wallpaper',
+    );
+    await sleep(250);
+    await call('picture', { name: 'with-wall' });
+    $('[data-wall="none"]').click();
+    assert(
+      !sceneImg &&
+        !body.style.getPropertyValue('--wall') &&
+        $('#wallBlur').hidden &&
+        saved('prefs', {}).wall === 'none',
+      'Failed to remove wallpaper',
+    );
+    const delayed = wall('builtin');
+    await wall('none');
+    await delayed;
+    assert(!sceneImg && prefs.wall === 'none', 'Slow wallpaper replaced no wallpaper');
+    dlg.close();
+    await sleep(280);
+    await call('picture', { name: 'cleared' });
     vols = real;
     recent = [];
     phase = 'fixture';

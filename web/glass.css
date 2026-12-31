@@ -21,9 +21,9 @@ body {
   --line: #ffffff26;
   --hover: #ffffff14;
   --sel: #ffffff24;
-  --a: #9fdcff;
+  --a: #fff;
   --pad: 38px;
-  --menu: #202029;
+  --menu: #222;
   --side: 214px;
   --rad: 12px;
   color: var(--fg);
@@ -729,10 +729,10 @@ footer svg {
 }
 .liquid .hw {
   max-width: 100px;
-  filter: drop-shadow(0 7px 10px #08051c52);
+  filter: drop-shadow(0 7px 10px #00000052);
 }
 .liquid .bar {
-  background: #040c244f;
+  background: #0000004f;
   box-shadow:
     inset 0 1px 2px #0004,
     0 1px 0 #ffffff2b;
@@ -762,11 +762,11 @@ footer svg {
 }
 .liquid .folder {
   width: 75px;
-  filter: drop-shadow(0 5px 8px #02061b40);
+  filter: drop-shadow(0 5px 8px #00000040);
 }
 .liquid .folder:before,
 .liquid .folder i {
-  background: #d5ebff48;
+  background: #ffffff48;
   box-shadow:
     inset 1px 1px 1px #fffb,
     inset -1px -1px #fff6;
@@ -783,7 +783,7 @@ footer svg {
 }
 .liquid .folder em {
   inset: 27% 0 0;
-  background: linear-gradient(150deg, #ffffff78, #bed8fc44 65%, #f7f3ff69);
+  background: linear-gradient(150deg, #ffffff78, #dddddd44 65%, #ffffff69);
   box-shadow:
     inset 0 1px 2px white,
     inset 0 -1px 2px #ffffffa1,
@@ -794,7 +794,7 @@ footer svg {
   border-radius: 7px 7px 10px 10px;
 }
 .liquid .folder svg {
-  filter: drop-shadow(0 1px 2px #28325459);
+  filter: drop-shadow(0 1px 2px #22222259);
   width: 23px;
 }
 .liquid .row + .row {
@@ -815,7 +815,7 @@ footer svg {
   margin-top: 29px;
 }
 .liquid .files {
-  background: #04071621;
+  background: #00000021;
   padding: 2px 12px;
   border-radius: 20px;
   box-shadow:
@@ -877,7 +877,7 @@ dialog {
   max-height: 90dvh;
 }
 dialog::backdrop {
-  background: #05091645;
+  background: #00000045;
   backdrop-filter: blur(3px);
 }
 .dtitle {
@@ -1009,7 +1009,7 @@ th {
 }
 
 body:is(.plain, :not(.rendered)).liquid .lens {
-  background: rgb(18 23 39 / var(--tint));
+  background: rgb(24 24 24 / var(--tint));
   backdrop-filter: blur(var(--blur));
 }
 
@@ -1323,7 +1323,7 @@ body:is(.plain, :not(.rendered)).liquid .lens {
 }
 @media (prefers-reduced-transparency: reduce) {
   body.liquid .lens {
-    background: #1b2130 !important;
+    background: #222 !important;
   }
 }
 
@@ -1341,7 +1341,7 @@ body:is(.plain, :not(.rendered)).liquid .lens {
   transform: perspective(130px) rotateX(-6deg);
 }
 .liquid .folder.real em {
-  background: linear-gradient(152deg, #b9cee46b, #97a5bc47 65%, #f7f3ff57);
+  background: linear-gradient(152deg, #dadada6b, #ababab47 65%, #ffffff57);
 }
 
 .liquid .drive strong,

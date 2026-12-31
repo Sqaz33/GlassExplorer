@@ -7,7 +7,8 @@ using System.Runtime.CompilerServices;
 using Microsoft.Web.WebView2.Core;
 
 [assembly: AssemblyTitle("Glass Explorer")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.0.4")]
+[assembly: AssemblyInformationalVersion("0.1.0-beta.4")]
 [assembly: AssemblyProduct("Glass Explorer")]
 
 namespace Glass {
@@ -73,7 +74,9 @@ namespace Glass {
                 }
             }
             var app = new Application();
-            app.Run(new MainWindow(args.Length == 1 && Directory.Exists(args[0]) ? Path.GetFullPath(args[0]) : ""));
+            bool settings=args.Length==1 && args[0]=="--settings";
+            string initial=!settings && args.Length==1 && Directory.Exists(args[0]) ? Path.GetFullPath(args[0]) : "";
+            app.Run(new MainWindow(initial,settings));
         }
     }
 }

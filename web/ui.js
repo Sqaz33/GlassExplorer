@@ -18,7 +18,7 @@ function printableFolder(ic) {
     t = true;
   return `<span class="folder real" aria-hidden="true"><svg class="backplate" viewBox="0 0 96 80" fill="none">
  <defs>
- <linearGradient id="${uid}a" x1="0" x2="0.28" y1="0" y2="1"><stop stop-color="${t ? '#fff' : '#3db4f8'}" stop-opacity="${t ? 0.47 : 1}"/><stop offset="1" stop-color="${t ? '#e7f2ff' : '#0779d1'}" stop-opacity="${t ? 0.08 : 1}"/></linearGradient>
+ <linearGradient id="${uid}a" x1="0" x2="0.28" y1="0" y2="1"><stop stop-color="${t ? '#fff' : '#3db4f8'}" stop-opacity="${t ? 0.47 : 1}"/><stop offset="1" stop-color="${t ? '#f2f2f2' : '#0779d1'}" stop-opacity="${t ? 0.08 : 1}"/></linearGradient>
  <linearGradient id="${uid}b" x1=".1" x2=".95" y1="0" y2=".5"><stop stop-color="#fff" stop-opacity=".85"/><stop offset=".46" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity=".74"/></linearGradient>
  </defs>
  <path d="M3 66V12Q3 4 11 4H31Q36 4 39 7L44 11Q46 13 51 13H85Q93 13 93 21V66Q93 74 85 74H11Q3 74 3 66Z" stroke="${t ? 'url(#' + uid + 'b)' : '#137ecc'}" stroke-width="1.25" fill="url(#${uid}a)"/>

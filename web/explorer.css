@@ -39,13 +39,27 @@ body.liquid .panel {
   height: 74px;
   padding: 0 25px 0 var(--pad);
 }
-#optics {
-  opacity: var(--opacity, 0.96);
+/* The shader controls alpha per pixel. A second opacity on the canvas
+   would dim the highlights and make its outer lip look flat. */
+body.rendered:not(.plain) .lens {
+  background-image: none;
+  box-shadow: 0 3px 9px rgb(0 0 0 / calc(0.17 * var(--control-alpha)));
 }
-.plain .panel,
-.plain .rail {
-  background-image: linear-gradient(#0b122cbd, #0b122cb0), var(--wall) !important;
-  background-size: cover !important;
+/* A one-byte alpha keeps empty drag targets hit-testable in a layered
+   WPF window even when both glass fills are set to fully clear. */
+body.liquid .panel,
+body.liquid .rail {
+  background: #00000001;
+  box-shadow: none;
+}
+body.rendered:not(.plain) :is(.panel, .rail) {
+  box-shadow: none;
+}
+body.rendered:not(.plain) .drive:hover {
+  background-color: #ffffff10;
+}
+body.rendered:not(.plain) .lens.sel {
+  background-color: #ffffff28;
 }
 .liquid .rail {
   scrollbar-width: none;
@@ -145,7 +159,7 @@ body.liquid .panel {
 dialog,
 #popup {
   z-index: 20;
-  background: #151b2ef7;
+  background: #202020f7;
 }
 #toast {
   max-width: 75vw;
@@ -173,15 +187,15 @@ dialog,
 .liquid .row.sel,
 .liquid .drive.sel,
 .liquid .entry.sel {
-  background-color: #60baff3f;
-  box-shadow: inset 0 0 0 1px #98dbff6b;
+  background-color: #ffffff35;
+  box-shadow: inset 0 0 0 1px #ffffff70;
   border-radius: 11px;
 }
 .liquid button[data-i]:focus {
   outline: none;
 }
 .liquid button[data-i]:focus-visible {
-  outline: 2px solid #9fdcff;
+  outline: 2px solid #ffffff;
 }
 .row .ename {
   max-width: 100%;
@@ -266,8 +280,8 @@ dialog,
   gap: 7px;
 }
 .inside .primary {
-  background: #ace0ff;
-  color: #051422;
+  background: #f3f3f3;
+  color: #121212;
 }
 dialog .dtitle button {
   flex: none;
@@ -506,7 +520,7 @@ main[aria-busy='true']::before {
   z-index: 3;
   top: 76px;
   right: 34px;
-  background: #1a2539;
+  background: #222222;
   color: white;
   font-size: 13px;
   border-radius: 20px;
@@ -518,5 +532,189 @@ main[aria-busy='true']::before {
   }
   .liquid .drive:only-child .hw {
     width: 72px;
+  }
+}
+
+/* CSS fallback for systems without WebGL. Use separate fills so text
+   and glyphs stay opaque even when a surface is clear. */
+body.plain.liquid .lens {
+  --alpha: var(--control-alpha);
+  background: rgb(30 30 30 / var(--alpha));
+  backdrop-filter: none;
+}
+body.plain.liquid .panel {
+  --alpha: var(--panel-alpha);
+}
+body.plain.liquid :is(.panel, .rail)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(0 0 0 / var(--tint)), rgb(0 0 0 / var(--tint))),
+    var(--wall, linear-gradient(#333, #333)) center / cover;
+  opacity: var(--alpha);
+}
+body.plain.liquid :is(.panel, .rail) {
+  position: relative;
+  isolation: isolate;
+  background: #00000001;
+}
+@media (prefers-reduced-transparency: reduce) {
+  body.plain.liquid .lens {
+    background: #222 !important;
+  }
+  body.plain.liquid .lens::before {
+    display: none;
+  }
+}
+dialog:has(#appearance) {
+  width: min(424px, 94vw);
+  max-height: calc(100dvh - 44px);
+  margin: auto 22px auto auto;
+  background: linear-gradient(140deg, #333333f5, #181818f5 62%, #222222f5);
+  border: 1px solid #ffffff45;
+  border-radius: 24px;
+  box-shadow:
+    inset 0 1px 1px #ffffff38,
+    0 18px 54px #00000055;
+  scrollbar-width: thin;
+}
+dialog:has(#appearance) .dtitle {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #292929fc;
+  padding-block: 10px;
+}
+dialog:has(#appearance) .inside {
+  padding: 16px 23px;
+}
+dialog:has(#appearance)::backdrop {
+  backdrop-filter: none;
+  background: transparent;
+}
+#appearance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+#transparencyOptions,
+#lensOptions {
+  display: grid;
+  gap: 10px;
+}
+#appearance .reset {
+  min-height: 26px;
+  font-size: 0.88rem;
+  padding: 3px 9px;
+  color: #eeeeee;
+}
+#appearance h3 {
+  font-size: 1.04rem;
+  letter-spacing: -0.02em;
+}
+#appearance .section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+#appearance .wallChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#appearance .wallChoice {
+  padding: 9px 10px;
+  justify-content: flex-start;
+  gap: 9px;
+  font-size: 0.95rem;
+  background: #ffffff0b;
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+#appearance .wallChoice[aria-pressed='true'] {
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ffffffaa;
+  background: #ffffff20;
+}
+#appearance .wallChoice svg:last-child {
+  margin-left: auto;
+}
+#appearance .wallChoice[aria-pressed='false'] svg:last-child {
+  visibility: hidden;
+}
+#appearance .wallChoice:hover {
+  background-color: #ffffff18;
+}
+#appearance small {
+  font-size: 0.865rem;
+  color: #c8c8c8;
+  line-height: 1.4;
+  display: block;
+}
+#wallHelp {
+  min-height: 1.4em;
+}
+#appearance .slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+#appearance .slider input {
+  grid-column: 1/-1;
+  margin: 2px 0;
+  padding: 0;
+  border: none;
+  height: 20px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+#appearance .slider input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #f8f8f8 var(--value), #ffffff30 var(--value));
+}
+#appearance .slider input::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -6px;
+  width: 16px;
+  height: 16px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #0007;
+}
+#appearance .slider input:focus-visible {
+  outline-offset: 2px;
+}
+#appearance .slider input:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+#appearance .slider small {
+  grid-column: 1/-1;
+}
+#appearance .slider output {
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+#appearance .settingsFoot {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#appearance .settingsFoot button {
+  padding: 6px 10px;
+}
+@media (max-height: 750px) {
+  #appearance {
+    gap: 8px;
+  }
+  #appearance .section {
+    gap: 9px;
+    padding-top: 9px;
+  }
+  #appearance .wallChoice {
+    padding-block: 8px;
   }
 }

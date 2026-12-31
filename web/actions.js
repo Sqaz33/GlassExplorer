@@ -182,49 +182,91 @@ async function preview(o) {
     }
   }
 }
+const wallpaperChoices = {
+  none: ['Без обоев', 'square', 'За стеклом видны рабочий стол и открытые окна.'],
+  builtin: ['Встроенные', 'image', 'Сине-оранжевый фон из макета Glass Explorer.'],
+  windows: ['Обои Windows', 'monitor', 'Копия обоев рабочего стола. Чтобы обновить её, нажмите ещё раз.'],
+  custom: [
+    'Свои обои',
+    'folder-open',
+    'Картинка с вашего компьютера. Нажмите ещё раз, чтобы выбрать другую.',
+  ],
+};
+function updateWallControls(message = '') {
+  if (!$('#wallHelp')) return;
+  dlg.querySelectorAll('[data-wall]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.wall === prefs.wall));
+  });
+  $('#wallHelp').textContent = message || wallpaperChoices[prefs.wall][2];
+  $('#wallBlur').hidden = prefs.wall === 'none' || body.classList.contains('plain');
+  const reduced = matchMedia('(prefers-reduced-transparency:reduce)').matches;
+  $('#lensOptions').hidden = body.classList.contains('plain');
+  $('#transparencyOptions').hidden = reduced;
+  $('#reducedHint').hidden = !reduced;
+}
 function settings() {
-  const range = (key, label, min, max, unit) =>
-    `<label>${label}<output>${prefs[key]}${unit}</output><input type="range" min="${min}" max="${max}" data-pref="${key}" data-unit="${unit}" value="${prefs[key]}"></label>`;
+  const range = (key, label, min, max, unit, help = '') =>
+    `<label class="slider"><span>${label}</span><output>${prefs[key]}${unit}</output><input type="range" min="${min}" max="${max}" style="--value:${((prefs[key] - min) * 100) / (max - min)}%" data-pref="${key}" data-unit="${unit}" value="${prefs[key]}" aria-label="${label}">${help ? '<small>' + help + '</small>' : ''}</label>`;
   const ck = (key, label) =>
     `<label class="pair">${label}<input type="checkbox" data-pref="${key}" ${prefs[key] ? 'checked' : ''}></label>`;
+  const choices = Object.entries(wallpaperChoices)
+    .map(
+      ([key, [label, icon]]) =>
+        `<button type="button" class="wallChoice" data-wall="${key}" data-a="wall:${key}" aria-pressed="false">${I(icon, 17)}<span>${label}</span>${I('check', 16)}</button>`,
+    )
+    .join('');
   modal(
     'Настройки',
-    range('blur', 'Размытие', 0, 55, ' px') +
-      range('tint', 'Затемнение', 25, 92, '%') +
-      range('opacity', 'Непрозрачность стекла', 65, 100, '%') +
-      `<div class="buttons">${b('wall:default', '', 'Оригинал', true)}${b('wall:windows', '', 'Обои Windows', true)}${b('custom', 'image', 'Свои обои', true)}</div><input hidden type="file" id="upload" accept="image/png,image/jpeg,image/webp">` +
-      ck('compact', 'Компактный список') +
-      ck('hidden', 'Скрытые и системные файлы') +
-      range('scale', 'Размер текста', 85, 125, '%') +
-      `<div class="pair">${b('forget', 'clock-3', 'Очистить недавние', true)}${b('licenses', '', 'Лицензии', true)}</div><small>Glass Explorer · 0.1.0 beta</small>`,
+    `<section id="appearance">
+ <div class="pair"><h3>Жидкое стекло</h3><button data-a="resetGlass" type="button" class="reset">Сбросить</button></div>
+ <small id="reducedHint" hidden>В Windows отключены эффекты прозрачности.</small>
+ <div id="transparencyOptions">
+ ${range('transparency', 'Прозрачность окна', 0, 100, '%', 'При 100% видны только грани, текст и значки.')}
+ ${range('controls', 'Прозрачность элементов', 0, 100, '%', 'Боковая панель, кнопки, поиск и карточки дисков.')}
+ ${range('tint', 'Затемнение стекла', 15, 92, '%')}
+ </div>
+ <div id="lensOptions">
+ ${range('edge', 'Изгиб линзы', 0, 100, '%', 'Усиливает преломление света по краям.')}
+ ${range('shine', 'Яркость бликов', 0, 100, '%')}
+ </div>
+ <div class="section">
+ <h3 id="wallTitle">Обои внутри окна</h3>
+ <div role="group" aria-labelledby="wallTitle" class="wallChoices">${choices}</div>
+ <small id="wallHelp" role="status"></small>
+ <input hidden type="file" id="upload" accept="image/png,image/jpeg,image/webp">
+ <div id="wallBlur">${range('blur', 'Размытие обоев', 0, 55, ' px')}</div>
+ </div>
+ <div class="section"><h3>Файлы и папки</h3>
+ ${ck('compact', 'Компактный список')}
+ ${ck('hidden', 'Показывать скрытые и системные файлы')}
+ ${range('scale', 'Размер текста', 85, 125, '%')}</div>
+ <div class="pair settingsFoot">${b('forget', 'clock-3', 'Очистить недавние', true)}${b('licenses', '', 'Лицензии', true)}</div>
+ <small>Glass Explorer · 0.1.0 beta 4</small></section>`,
   );
-  $('#upload').onchange = (e) => {
-    const file = e.target.files[0];
+  updateWallControls();
+  $('#upload').onchange = async (e) => {
+    const input = e.target,
+      file = input.files[0];
     if (!file) return;
-    const pic = new Image(),
+    input.value = '';
+    const id = ++wallRequest,
       url = URL.createObjectURL(file);
-    pic.onload = () => {
-      URL.revokeObjectURL(url);
+    try {
+      const pic = new Image();
+      pic.src = url;
+      await pic.decode();
+      if (id !== wallRequest) return;
       const c = document.createElement('canvas'),
         s = Math.min(1, 2200 / Math.max(pic.width, pic.height));
-      c.width = pic.width * s;
-      c.height = pic.height * s;
+      c.width = Math.max(1, pic.width * s);
+      c.height = Math.max(1, pic.height * s);
       c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height);
-      try {
-        localStorage.wall = c.toDataURL('image/webp', 0.92);
-        prefs.wall = 'custom';
-        save();
-        wall();
-        dlg.close();
-      } catch (err) {
-        report(err);
-      }
-    };
-    pic.onerror = () => {
+      await wall('custom', c.toDataURL('image/webp', 0.92));
+    } catch (err) {
+      if (id === wallRequest) updateWallControls('Не удалось открыть выбранное изображение.');
+    } finally {
       URL.revokeObjectURL(url);
-      note('Не удалось открыть изображение.');
-    };
-    pic.src = url;
+    }
   };
 }
 function help() {
@@ -317,6 +359,10 @@ async function execute(a, k, el) {
       break;
     case 'help':
       return help();
+    case 'resetGlass':
+      Object.assign(prefs, glassDefaults);
+      setLook();
+      return settings();
     case 'settings':
       return settings();
     case 'hidden':
@@ -332,14 +378,11 @@ async function execute(a, k, el) {
       return modal('Лицензии', `<pre class="license">${esc(parts.join('\n\n'))}</pre>`);
     }
     case 'wall':
-      prefs.wall = k;
-      save();
-      await wall();
-      dlg.close();
-      break;
-    case 'custom':
-      $('#upload').click();
-      break;
+      if (k === 'custom') {
+        $('#upload').click();
+        return;
+      }
+      return wall(k);
     case 'forget':
       return ask('Очистить недавние', 'Убрать историю из Glass Explorer? Файлы останутся на диске.', () => {
         opened = [];
@@ -460,7 +503,10 @@ document.addEventListener('input', (e) => {
   if (t.dataset.pref) {
     const k = t.dataset.pref;
     prefs[k] = t.type === 'checkbox' ? t.checked : +t.value;
-    if (t.type === 'range') t.previousElementSibling.textContent = t.value + t.dataset.unit;
+    if (t.type === 'range') {
+      t.previousElementSibling.textContent = t.value + t.dataset.unit;
+      t.style.setProperty('--value', ((t.value - t.min) * 100) / (t.max - t.min) + '%');
+    }
     setLook();
     if (k === 'hidden') reload();
   }
@@ -552,6 +598,7 @@ async function start() {
   folders = init.folders;
   body.classList.toggle('max', init.max);
   await go(init.initial);
+  if (init.showSettings) settings();
 }
 const started = start().catch((err) => {
   main.textContent = err.message;

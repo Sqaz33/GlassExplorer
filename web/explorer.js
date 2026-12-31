@@ -11,21 +11,34 @@ const bg = '/assets/night.webp',
       return fallback;
     }
   };
+const glassDefaults = { blur: 19, tint: 52, transparency: 45, controls: 34, edge: 72, shine: 70 };
+const previous = saved('prefs', {});
 const prefs = Object.assign(
   {
-    blur: 19,
-    tint: 44,
-    opacity: 96,
+    ...glassDefaults,
     hidden: false,
     compact: false,
-    wall: 'default',
+    wall: 'none',
     mode: 0,
     order: 'name',
     reverse: false,
     scale: 100,
   },
-  saved('prefs', {}),
+  previous,
 );
+// Beta 1 wrote "default" for every installation, including untouched profiles.
+function wallpaperMode(value) {
+  return ['builtin', 'windows', 'custom'].includes(value) ? value : 'none';
+}
+prefs.wall = wallpaperMode(prefs.wall);
+// Preserve explicit alpha choices. Old defaults used a whole-window blur layer.
+if (previous.transparency == null && Number.isFinite(previous.opacity)) {
+  const oldDefault = previous.edge == null ? 96 : 68;
+  if (previous.opacity !== oldDefault || prefs.wall !== 'none')
+    prefs.transparency = Math.max(0, Math.min(100, 100 - previous.opacity));
+}
+delete prefs.opacity;
+delete prefs.frost;
 let blur = prefs.blur,
   tint = prefs.tint,
   seq = 0,
@@ -123,7 +136,8 @@ chrome.webview.addEventListener('message', (e) => {
 });
 function setLook() {
   document.documentElement.style.fontSize = (14 * prefs.scale) / 100 + 'px';
-  body.style.setProperty('--opacity', prefs.opacity / 100);
+  body.style.setProperty('--panel-alpha', 1 - prefs.transparency / 100);
+  body.style.setProperty('--control-alpha', 1 - prefs.controls / 100);
   body.style.setProperty('--blur', prefs.blur + 'px');
   body.style.setProperty('--tint', prefs.tint / 100);
   body.classList.toggle('compact', prefs.compact);
@@ -133,17 +147,47 @@ function setLook() {
   refreshLight(changed);
   save();
 }
-async function wall() {
-  if (prefs.wall === 'windows') {
-    try {
-      setWall(await call('wallpaper'));
-      return;
-    } catch (e) {
-      report(e);
-      prefs.wall = 'default';
-    }
+let wallRequest = 0;
+async function wall(next = prefs.wall, customSource = null) {
+  const request = ++wallRequest;
+  const mode = wallpaperMode(next);
+  const oldMode = prefs.wall;
+  if (mode === 'none') {
+    prefs.wall = 'none';
+    setWall();
+    save();
+    updateWallControls();
+    return;
   }
-  setWall(prefs.wall === 'custom' && localStorage.wall ? localStorage.wall : bg);
+  updateWallControls('Загрузка обоев…');
+  try {
+    let source;
+    if (mode === 'windows') source = await call('wallpaper');
+    if (mode === 'builtin') source = bg;
+    if (mode === 'custom') source = customSource || localStorage.wall;
+    if (request !== wallRequest) return;
+    if (!source) throw new Error('Сохранённое изображение недоступно.');
+    const img = new Image();
+    img.src = source;
+    await img.decode();
+    if (request !== wallRequest) return;
+    if (customSource) localStorage.wall = customSource;
+    prefs.wall = mode;
+    save();
+    setWall(img);
+    updateWallControls();
+  } catch (e) {
+    if (request !== wallRequest) return;
+    prefs.wall = sceneImg ? oldMode : 'none';
+    if (!sceneImg) setWall();
+    save();
+    const message =
+      e.name === 'QuotaExceededError'
+        ? 'Не хватает места. Выберите изображение поменьше.'
+        : 'Не удалось загрузить обои. Проверьте изображение или выберите другой фон.';
+    if ($('#wallHelp')) updateWallControls(message);
+    else note(message);
+  }
 }
 function fmt(n) {
   if (!n) return '0 Б';

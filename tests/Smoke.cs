@@ -16,8 +16,9 @@ namespace Glass {
             File.WriteAllText(Path.Combine(Root,"example.txt"),"test");
             deadline=new Timer(s=>End("Timeout"),null,60000,Timeout.Infinite);
         }
-        public static async System.Threading.Tasks.Task Picture(CoreWebView2 core) {
-            using(var f=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"sample.png")))
+        public static async System.Threading.Tasks.Task Picture(CoreWebView2 core, string name) {
+            if(name!="settings" && name!="with-wall" && name!="cleared")name="sample";
+            using(var f=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png")))
                 await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
         }
         public static async System.Threading.Tasks.Task Ready(MainWindow window,CoreWebView2 core){

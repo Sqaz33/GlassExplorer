@@ -30,6 +30,7 @@ namespace Glass {
         const string Home=Origin+"web/index.html";
         readonly WebView2CompositionControl view;
         readonly string initial;
+        readonly bool showSettings;
         readonly JavaScriptSerializer json=new JavaScriptSerializer {MaxJsonLength=Int32.MaxValue};
         CancellationTokenSource pending;
         FileSystemWatcher watcher;
@@ -38,7 +39,8 @@ namespace Glass {
         IntPtr Handle {get{return new WindowInteropHelper(this).Handle;}}
         CoreWebView2 Core {get{return view.CoreWebView2;}}
 
-        public MainWindow(string start){
+        public MainWindow(string start,bool settings){
+            showSettings=settings;
             initial=start;
             Title="Glass Explorer";
             Width=Math.Min(1180,SystemParameters.WorkArea.Width*.95);
@@ -169,10 +171,10 @@ namespace Glass {
             switch(r.action){
 #if TEST
                 case "smokeready": await Smoke.Ready(this,Core);return Smoke.Root;
-                case "picture":await Smoke.Picture(Core);return null;
+                case "picture":await Smoke.Picture(Core,r.name);return null;
                 case "smokeend": Smoke.End(r.name);return null;
 #endif
-                case "init":return new {initial,folders=Files.Folders(),max=WindowState==WindowState.Maximized};
+                case "init":return new {initial,showSettings,folders=Files.Folders(),max=WindowState==WindowState.Maximized};
                 case "home":
                     if(pending!=null)pending.Cancel();
                     Watch("");
