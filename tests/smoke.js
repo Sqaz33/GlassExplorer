@@ -70,6 +70,7 @@
       'Wallpaper controls out of sync',
     );
     await sleep(220);
+    assert($('#liveHint').hidden,'Unexpected lens caption');
     await call('picture', { name: 'settings' });
     phase = 'glass controls';
     function adjust(key, value) {

@@ -7,8 +7,8 @@ using System.Runtime.CompilerServices;
 using Microsoft.Web.WebView2.Core;
 
 [assembly: AssemblyTitle("Glass Explorer")]
-[assembly: AssemblyVersion("0.1.0.6")]
-[assembly: AssemblyInformationalVersion("0.1.0-beta.6")]
+[assembly: AssemblyVersion("0.1.0.7")]
+[assembly: AssemblyInformationalVersion("0.1.0-beta.7")]
 [assembly: AssemblyProduct("Glass Explorer")]
 
 namespace Glass {

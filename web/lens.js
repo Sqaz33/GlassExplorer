@@ -9,6 +9,7 @@ let raf = 0,
   py = -400;
 let liveEnabled = false,
   activeWindow = false,
+  nativeSurface = false,
   liveFrame = false;
 let liveTimer,
   requesting = false,
@@ -46,18 +47,7 @@ function wantLive() {
 function liveStatus() {
   const hint = $('#liveHint');
   if (!hint) return;
-  const text = !liveEnabled
-    ? 'Читает область экрана под окном. Кадры не сохраняются и не отправляются.'
-    : prefs.wall !== 'none'
-      ? 'На паузе. Выберите «Без обоев» для живой линзы.'
-      : liveFailure
-        ? 'Нет изображения. Используется обычная прозрачность.'
-        : !activeWindow
-          ? 'Пауза, пока окно неактивно.'
-          : liveFrame
-            ? 'Работает локально, без записи и отправки кадров.'
-            : 'Подключение…';
-  if (hint.textContent !== text) hint.textContent = text;
+  hint.hidden = !liveEnabled || !liveFailure;
 }
 function dropFrame() {
   if (liveFrame) {
@@ -80,7 +70,17 @@ async function pullFrame() {
   if (!wantLive() || requesting) return;
   requesting = true;
   try {
-    if (!(await call('frame')) && wantLive()) {
+    const panes = [$('.panel'), rail].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      return [
+        r.x,
+        r.y,
+        r.width,
+        r.height,
+        Math.min(r.width / 2, r.height / 2, parseFloat(getComputedStyle(el).borderTopLeftRadius)),
+      ];
+    });
+    if (!(await call('frame', { panes, blur: prefs.softness * devicePixelRatio })) && wantLive()) {
       liveFailure = true;
       dropFrame();
     }
@@ -101,6 +101,7 @@ chrome.webview.addEventListener('sharedbufferreceived', (event) => {
   try {
     if ((!testFrame && !wantLive()) || !renderer) return;
     const { w, h, srcX, srcY, left, top } = event.additionalData;
+    nativeSurface = event.additionalData.native;
     sourceX = srcX;
     sourceY = srcY;
     windowX = left;
@@ -202,7 +203,7 @@ function lenses() {
  uniform bool hasImage,live;
  uniform float softness;
  uniform vec2 origin, extent, pixelScale;
- uniform bool shell;
+ uniform bool shell,nativeLayer;
  // Filter only the captured pixels. A transparent layer over a blurred
  // copy would leak sharp text from the real desktop into every glyph.
  vec3 blurLive(vec2 uv) {
@@ -222,6 +223,14 @@ function lenses() {
    // A screen-space sample already contains the transmitted light. Adjust
    // transmission here, keeping the underlying desktop fully covered.
    if(shell) absorption*=opacity*(2.-opacity);
+   // With a native backdrop only shading and the refracting lip belong
+   // in the WebView. Moving the window no longer waits for a browser frame.
+   if(nativeLayer && d>=thickness) {
+     float shade=shell?absorption:opacity*trans*.24;
+     float glint=shine*exp(-length(mouse-pos)/155.)*.084*(.68+level);
+     result=vec4(vec3(glint),shade+(1.-shade)*glint);
+     return;
+   }
    // Newly exposed strips are outside the previous capture. Do not stretch
    // stale edge texels across them while the next capture is in flight.
    if(any(lessThan(registered,vec2(0.))) || any(greaterThan(registered,vec2(1.)))) {
@@ -285,6 +294,12 @@ function lenses() {
  // A transparent control reveals the panel beneath it. Keep the thin
  // specular rim independent so the window is still easy to find.
  result=vec4(clamp(col,0.,1.)*alpha,alpha);
+ if(live && nativeLayer) {
+   float shade=shell?absorption:opacity*trans*.24;
+   vec4 layer=vec4(vec3(0.),shade);
+   float weight=clamp(bend*rim*1.65+shine*(lip+hot),0.,1.);
+   result=mix(layer,vec4(clamp(col,0.,1.),1.),weight);
+ }
  }`,
     ),
   );
@@ -545,6 +560,7 @@ function lenses() {
     const radius = prefs.softness * devicePixelRatio;
     if (liveFrame && radius > 0 && lastBlur !== radius) filterFrame(radius);
     g.uniform1i(u('live'), liveFrame ? 1 : 0);
+    g.uniform1i(u('nativeLayer'), nativeSurface ? 1 : 0);
     g.uniform2f(u('origin'), windowX - sourceX, windowY - sourceY);
     g.uniform2f(u('extent'), Math.max(1, frameWidth), Math.max(1, frameHeight));
     g.uniform2f(u('pixelScale'), devicePixelRatio, devicePixelRatio);

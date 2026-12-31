@@ -10,6 +10,7 @@ namespace Glass {
         readonly Thread thread;
         readonly TaskCompletionSource<Dispatcher> started=new TaskCompletionSource<Dispatcher>();
         LiveLens lens;
+        public readonly LensFilter Filter=new LensFilter();
         public LensWorker() {
             thread = new Thread(delegate() {
                 started.SetResult(Dispatcher.CurrentDispatcher);
@@ -20,10 +21,12 @@ namespace Glass {
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
         }
-        public Task<bool> Draw(IntPtr window, LiveLens.Rect rect,IntPtr buffer) {
+        public Task<bool> Draw(IntPtr window, LiveLens.Rect rect,IntPtr buffer,double radius) {
             return started.Task.Result.InvokeAsync(new Func<bool>(delegate {
                 if(lens==null)lens=new LiveLens(window);
-                return lens.Draw(rect,buffer);
+                if(!lens.Draw(rect,buffer))return false;
+                Filter.Apply(buffer,rect.Right-rect.Left,rect.Bottom-rect.Top,radius);
+                return true;
             })).Task;
         }
         public void Dispose() {

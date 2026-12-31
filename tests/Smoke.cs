@@ -38,6 +38,42 @@ namespace Glass {
                 bytes[i+3]=255;
             }
             using(var stream=buffer.OpenStream())stream.Write(bytes,0,bytes.Length);
+            CheckBackdrop(buffer,w,h);
+        }
+        // Exercise the real WPF background with a generated grid only.
+        static void CheckBackdrop(CoreWebView2SharedBuffer buffer,int w,int h) {
+            var filter=new LensFilter();
+            filter.Apply(buffer.Buffer,w,h,8);
+            var layer=new LiveBackdrop();
+            var size=new System.Windows.Size(w,h);
+            var source=new LiveLens.Rect {Left=20,Top=30,Right=20+w,Bottom=30+h};
+            layer.Measure(size);
+            layer.Arrange(new System.Windows.Rect(size));
+            layer.Present(filter,source,source,new double[]{90,6,w-96,h-12,34,6,30,68,h-60,34});
+            var first=Row(layer,w,h);
+            if(first[80*4+3]!=0 || first[160*4+3]!=255)throw new Exception("Backdrop outside panes");
+            int min=255,max=0;
+            for(int i=160;i<320;i++) {
+                min=Math.Min(min,(int)first[i*4]);
+                max=Math.Max(max,(int)first[i*4]);
+            }
+            if(max-min>=95 || max-min<2)throw new Exception("Bad native blur contrast");
+            foreach(int delta in new[]{23,-23,0}){
+                layer.MoveTo(source.Left+delta,source.Top);
+                var moved=Row(layer,w,h);
+                for(int i=160;i<320;i++)if(Math.Abs(moved[i*4]-first[(i+delta)*4])>2)
+                    throw new Exception("Backdrop drift");
+            }
+            layer.Clear();
+            if(Row(layer,w,h)[160*4+3]!=0)throw new Exception("Stale native layer");
+        }
+        static byte[] Row(LiveBackdrop layer,int w,int h) {
+            layer.UpdateLayout();
+            var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap(w,h,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+            bmp.Render(layer);
+            var row=new byte[w*4];
+            bmp.CopyPixels(new System.Windows.Int32Rect(0,110,w,1),row,w*4,0);
+            return row;
         }
         public static async System.Threading.Tasks.Task Picture(CoreWebView2 core, string name) {
             if(name!="grid" && name!="settings" && name!="with-wall" && name!="cleared")name="sample";

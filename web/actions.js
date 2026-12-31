@@ -225,7 +225,7 @@ function settings() {
  <small id="reducedHint" hidden>В Windows отключены эффекты прозрачности.</small>
  <div id="liveBox">
  <label class="pair">Живая линза<input type="checkbox" id="liveToggle" ${liveEnabled ? 'checked' : ''}></label>
- <small id="liveHint"></small>
+ <small id="liveHint" hidden>Живая линза временно недоступна.</small>
  <div id="softness">${range('softness', 'Размытие за стеклом', 0, 24, ' px')}</div>
  </div>
  <div id="transparencyOptions">
@@ -249,7 +249,7 @@ function settings() {
  ${ck('hidden', 'Показывать скрытые и системные файлы')}
  ${range('scale', 'Размер текста', 85, 125, '%')}</div>
  <div class="pair settingsFoot">${b('forget', 'clock-3', 'Очистить недавние', true)}${b('licenses', '', 'Лицензии', true)}</div>
- <small>Glass Explorer · 0.1.0 beta 6</small></section>`,
+ <small>Glass Explorer · 0.1.0 beta 7</small></section>`,
   );
   updateWallControls();
   $('#liveToggle').onchange = async (e) => {
